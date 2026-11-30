@@ -4289,45 +4289,38 @@ function mesh(geo,mat,x,y,z,parent){ var m=new M(geo,mat); m.position.set(x,y,z)
 
 var turn=new G(); turn.position.set(TableX,TableTop,TableZ); scene.add(turn);
 var dark=lam(0x201d1a,.55), dark2=lam(0x2a2723,.6), metal=lam(0x9aa0a6,.35),
-    vinylM=lam(0x141210,.35), wood=lam(0x6b4a2e,.65);
+    vinylM=lam(0x141210,.35);
 var base=mesh(new NS.BoxGeometry(.46,.05,.36),dark,0,.025,0); base.castShadow=true;
-/* передняя алюминиевая полоска + шильдик */
 mesh(new NS.BoxGeometry(.46,.014,.008),metal,0,.02,.182);
 mesh(new NS.BoxGeometry(.1,.006,.004),NS.mkStd({color:0xd8d2c6,roughness:.4,emissive:0x111111}),-.14,.02,.188);
-/* диск-подиум + винил */
 var platter=mesh(new NS.CylinderGeometry(.148,.148,.012,48),dark2,-.07,.056,0); platter.castShadow=true;
-var spindle=mesh(new NS.CylinderGeometry(.003,.003,.024,10),metal,-.07,.07,0);
+mesh(new NS.CylinderGeometry(.003,.003,.024,10),metal,-.07,.07,0);
 var disc=new G(); disc.position.set(-.07,.066,0); turn.add(disc);
 var discBody=new M(new NS.CylinderGeometry(.134,.134,.004,48),vinylM); discBody.castShadow=true; disc.add(discBody);
-/* этикетка: тонкие борозды + цветной центр */
 var lbl=document.createElement('canvas'); lbl.width=lbl.height=128;
 (function(g){ var n=g.createRadialGradient(64,64,6,64,64,64);
   n.addColorStop(0,'#c4553a'); n.addColorStop(.34,'#c4553a'); n.addColorStop(.35,'#181512');
   n.addColorStop(1,'#14110e'); g.fillStyle=n; g.fillRect(0,0,128,128);
   g.fillStyle='#e8d9c2'; g.font='9px monospace'; g.fillText('33 RPM',48,60);
-  g.fillStyle='rgba(255,255,255,.05)';
+  g.strokeStyle='rgba(255,255,255,.05)';
   for(var r=22;r<64;r+=2.2){ g.beginPath(); g.arc(64,64,r,0,7); g.stroke(); }
 })(lbl.getContext('2d'));
 var lblTex=new NS.CanvasTexture(lbl); lblTex.colorSpace=NS.SRGBColorSpace;
 var lblMesh=new M(new NS.CircleGeometry(.048,32),NS.mkStd({map:lblTex,roughness:.5}));
 lblMesh.rotation.x=-Math.PI/2; lblMesh.position.y=.0035; disc.add(lblMesh);
-/* тонарм: пивот, трубка, головка; качается при play/stop */
 var arm=new G(); arm.position.set(.17,.052,-.13); turn.add(arm);
 mesh(new NS.CylinderGeometry(.017,.019,.03,16),metal,0,.012,0,arm);
 var tube=new M(new NS.CylinderGeometry(.0035,.0035,.25,10),metal);
 tube.rotation.x=Math.PI/2; tube.position.set(0,.02,.125); arm.add(tube);
 var head=new M(new NS.BoxGeometry(.02,.014,.05),dark2); head.position.set(0,.018,.255); arm.add(head);
-var armTarget=new NS.Vector3(-.02,.056,.1);   /* над краем пластинки */
-/* LED + кнопки */
 var ledMat=new NS.MeshBasicMaterial({color:0x2c332c}); ledMat.toneMapped=false;
 var led=mesh(new NS.SphereGeometry(.009,10,8),ledMat,.2,.06,.13);
 mesh(new NS.BoxGeometry(.032,.008,.02),metal,.19,.052,.02);
 mesh(new NS.BoxGeometry(.032,.008,.02),metal,.19,.052,-.03);
-/* хитбокс-хелпер: сфера для ray-теста */
 var HIT={c:new NS.Vector3(TableX,TableTop+.14,TableZ),r:.38};
 
 /* ---------- аудио: плеер + реверберация зала ---------- */
-var audio=null, actx=null, musGain=null, srcNode=null, convolver=null, list=[], cur=-1, wantPlay=false, playing=false;
+var audio=null, actx=null, musGain=null, convolver=null, list=[], cur=-1, wantPlay=false, playing=false;
 function ensureAudio(){
   if(actx) return;
   var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
@@ -4336,13 +4329,13 @@ function ensureAudio(){
   musGain=actx.createGain(); musGain.gain.value=vol.mus;
   musGain.connect(actx.destination);
   try{
-    srcNode=actx.createMediaElementSource(audio);
+    var srcNode=actx.createMediaElementSource(audio);
     convolver=actx.createConvolver(); convolver.buffer=makeIR(actx,2.6,2.1);
     var dry=actx.createGain(), wet=actx.createGain();
-    dry.gain.value=.82; wet.gain.value=.34;      /* лёгкий «зал» */
+    dry.gain.value=.82; wet.gain.value=.34;
     srcNode.connect(dry); dry.connect(musGain);
     srcNode.connect(convolver); convolver.connect(wet); wet.connect(musGain);
-  }catch(e){ audio.disconnect&&0; try{ audio.volume=1; }catch(_){} }
+  }catch(e){ try{ audio.volume=1; }catch(_){} }
 }
 function makeIR(ctx,sec,decay){
   var rate=ctx.sampleRate, len=Math.floor(rate*sec), ir=ctx.createBuffer(2,len,rate);
@@ -4351,37 +4344,95 @@ function makeIR(ctx,sec,decay){
     for(var i=0;i<len;i++){
       var t=i/rate, n=(Math.random()*2-1);
       var env=Math.exp(-t*decay);
-      if(t<.09){ env=(i%(rate*.021|0)<40?(.5+Math.random()*.5):0)*Math.exp(-t*8); } /* ранние отражения */
-      lp=lp*.55+n*.45;                       /* мягкий lowpass — тёплый хвост */
+      if(t<.09){ env=(i%(rate*.021|0)<40?(.5+Math.random()*.5):0)*Math.exp(-t*8); }
+      lp=lp*.55+n*.45;
       d[i]=lp*env*.6;
     }
   }
   return ir;
 }
+var AUDIO_RE=/\.(mp3|wav|ogg|oga|flac|m4a|aac|opus|webm)$/i, listMsg='';
 function trackName(f){ return decodeURIComponent(f.replace(/\.[a-z0-9]+$/i,'')).replace(/[_]+/g,' ').trim(); }
+
+/* ---------- список треков: листинг → music.json → GitHub API → jsDelivr ---------- */
 function refreshList(){
   var box=document.getElementById('vinylList'); if(!box) return;
-  fetch('./music/',{cache:'no-store'}).then(function(r){ return r.ok?r.text():Promise.reject(); }).then(function(t){
-    var doc=new DOMParser().parseFromString(t,'text/html');
-    var seen={},out=[];
-    Array.prototype.forEach.call(doc.querySelectorAll('a'),function(a){
-      var h=a.getAttribute('href')||''; var f=h.split('/').pop();
-      if(!f||f[0]==='?'||f[0]==='.'||seen[f]) return;
-      if(/\.(mp3|wav|ogg|oga|flac|m4a|aac|opus|webm)$/i.test(f)){ seen[f]=1; out.push(f); }
+  var force=window.__vinylForceApi===true;
+  function done(files,status){ if(files&&files.length){ list=files; listMsg=''; } else { list=[]; listMsg=status; } renderList(); }
+  function viaListing(cb){
+    if(force) return cb(null);
+    fetch('./music/',{cache:'no-store'}).then(function(r){ return r.ok?r.text():Promise.reject(); }).then(function(t){
+      var doc=new DOMParser().parseFromString(t,'text/html');
+      var seen={},out=[];
+      Array.prototype.forEach.call(doc.querySelectorAll('a'),function(a){
+        var h=a.getAttribute('href')||''; var f=h.split('/').pop();
+        try{ f=decodeURIComponent(f); }catch(e){}
+        if(!f||f.charAt(0)==='?'||f.charAt(0)==='.'||seen[f]) return;
+        if(AUDIO_RE.test(f)){ seen[f]=1; out.push(f); }
+      });
+      cb(out.length?out:null);
+    }).catch(function(){ cb(null); });
+  }
+  function viaManifest(cb){
+    if(force) return cb(null);
+    fetch('./music/music.json',{cache:'no-store'}).then(function(r){ return r.ok?r.json():Promise.reject(); }).then(function(j){
+      var out=(Array.isArray(j)?j:[]).filter(function(s){ return typeof s==='string'&&AUDIO_RE.test(s); });
+      cb(out.length?out:null);
+    }).catch(function(){ cb(null); });
+  }
+  function ghCandidates(){
+    var host=location.hostname, seg=location.pathname.split('/').filter(Boolean);
+    var dir=seg.filter(function(s){ return !/\.[a-z0-9]+$/i.test(s); }).join('/')||'fromgame';
+    var owner=host.replace(/\.github\.io$/,''),c=[];
+    if(/\.github\.io$/.test(host)){
+      var pfx='/'+dir+'/music/';
+      if(seg.length>1){ c.push({api:'https://api.github.com/repos/'+owner+'/'+seg[0]+'/contents/'+dir+'/music',
+                               js:'https://data.jsdelivr.com/v1/packages/gh/'+owner+'/'+seg[0]+'@main?structure=flat',pfx:pfx}); }
+      c.push({api:'https://api.github.com/repos/'+owner+'/'+host+'/contents/'+dir+'/music',
+              js:'https://data.jsdelivr.com/v1/packages/gh/'+owner+'/'+host+'@main?structure=flat',pfx:pfx});
+    }
+    return c;
+  }
+  function viaApi(cand,cb){
+    fetch(cand.api,{cache:'no-store',headers:{Accept:'application/vnd.github+json'}}).then(function(r){ return r.ok?r.json():Promise.reject(); }).then(function(j){
+      var out=(Array.isArray(j)?j:[]).filter(function(x){ return x&&x.type==='file'&&AUDIO_RE.test(x.name||''); }).map(function(x){ return x.name; });
+      cb(out.length?out:null);
+    }).catch(function(){ cb(null); });
+  }
+  function viaJsDelivr(cand,cb){
+    var prefix=cand.pfx;
+    fetch(cand.js,{cache:'no-store'}).then(function(r){ return r.ok?r.json():Promise.reject(); }).then(function(j){
+      var out=(j.files||[]).filter(function(x){ return x.name.indexOf(prefix)===0&&AUDIO_RE.test(x.name); })
+        .map(function(x){ return x.name.slice(prefix.length); });
+      cb(out.length?out:null);
+    }).catch(function(){ cb(null); });
+  }
+  var cands=ghCandidates();
+  viaListing(function(a){ if(a) return done(a,'empty');
+    viaManifest(function(b){ if(b) return done(b,'empty');
+      function ghStep(i){
+        if(i>=cands.length) return done(null,'fail');
+        viaApi(cands[i],function(g){ if(g) return done(g,'empty');
+          viaJsDelivr(cands[i],function(j2){ if(j2) return done(j2,'empty'); ghStep(i+1); });
+        });
+      }
+      ghStep(0);
     });
-    out.sort(function(a,b){ return a.localeCompare(b,'ru'); });
-    list=out; renderList();
-  }).catch(function(){ list=[]; renderList(); });
+  });
 }
 function renderList(){
   var box=document.getElementById('vinylList'); if(!box) return;
   box.innerHTML='';
   if(!list.length){
     var d=document.createElement('div'); d.className='vEmpty';
-    d.textContent='Папка music пуста — положите mp3 в fromgame/music/ и обновите страницу';
+    d.textContent=listMsg==='fail'
+      ?'Не смог прочитать список треков. GitHub Pages не отдаёт содержимое папок — добавь в fromgame/music/ файл music.json: ["трек1.mp3", "трек2.mp3"]'
+      :'Папка music пуста — положи mp3 в fromgame/music/ и обнови страницу';
     box.appendChild(d); return;
   }
-  list.forEach(function(f,i){
+  var sorted=list.slice().sort(function(a,b){ return a.localeCompare(b,'ru'); });
+  list=sorted;
+  sorted.forEach(function(f,i){
     var r=document.createElement('div');
     r.className='vRow'+(i===cur?' act':'');
     var nn=document.createElement('span'); nn.className='vNum'; nn.textContent=(i+1<10?'0':'')+(i+1);
@@ -4396,10 +4447,10 @@ function playIdx(i){
   if(!list.length) return;
   cur=((i%list.length)+list.length)%list.length;
   ensureAudio(); if(!actx) return;
-  audio.src='./music/'+list[cur].split('/').map(encodeURIComponent).join('/');
+  audio.src='./music/'+encodeURIComponent(list[cur]);
   wantPlay=true;
   var p=audio.play();
-  if(p&&p.catch) p.catch(function(){});
+  if(p&&p.catch) p.catch(function(e){ window.__vinylErr=String(e&&e.message||e); });
   renderList(); updLcd();
 }
 function togglePlay(){
@@ -4542,18 +4593,19 @@ function wire(id,key,fn){
 wire('musVol','mus',function(v){ if(musGain) musGain.gain.value=v; });
 wire('sfxVol','sfx');
 
-/* отладочный/интеграционный хук */
-window.__vinylInfo=function(){ return {tracks:list.length,cur:cur,playing:playing,wantPlay:wantPlay,
-  audioPaused:audio?audio.paused:null,ctxState:actx?actx.state:null,src:audio?!!audio.src:null,
-  vol:{mus:vol.mus,sfx:vol.sfx},reverb:!!convolver,open:ui.classList.contains('open'),
-  err:window.__vinylErr||null}; };
-
 /* вкладка скрыта — музыка молчит */
 document.addEventListener('visibilitychange',function(){
   if(!audio) return;
   if(document.hidden) audio.pause();
   else if(wantPlay&&room&&room.world()==='in'){ var p=audio.play(); if(p&&p.catch)p.catch(function(){}); }
 });
+
+/* отладочный/интеграционный хук */
+window.__vinylInfo=function(){ return {tracks:list.length,cur:cur,playing:playing,wantPlay:wantPlay,
+  audioPaused:audio?audio.paused:null,ctxState:actx?actx.state:null,src:audio?!!audio.src:null,
+  t:audio?Math.round(audio.currentTime*10)/10:null,rs:audio?audio.readyState:null,
+  vol:{mus:vol.mus,sfx:vol.sfx},reverb:!!convolver,open:ui.classList.contains('open'),
+  err:window.__vinylErr||null}; };
 
 /* клавиша K — быстрый вкл/выкл музыки (как подсказка на intro) */
 window.addEventListener('keydown',function(ev){
